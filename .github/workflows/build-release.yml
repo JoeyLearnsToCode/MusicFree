@@ -15,6 +15,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # 拉取 cpp/taglib-engine/third_party/taglib，CMake 构建需要它
+          submodules: recursive
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -26,8 +29,18 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: 'npm'
+
+      - name: Setup Android SDK components
+        run: |
+          set -euo pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" \
+            "build-tools;37.0.0" \
+            "ndk;27.1.12297006" \
+            "cmake;3.31.6"
 
       - name: Cache React Native dependencies
         uses: actions/cache@v4
@@ -64,7 +77,8 @@ jobs:
       - name: Build Release APK
         run: |
           cd android
-          ./gradlew assembleRelease --parallel --build-cache --configure-on-demand
+          # 不开 --parallel：AGP 每个原生任务各起一个 ninja，并发会在 16GB runner 上占满内存
+          ./gradlew assembleRelease --no-daemon
 
       - name: List generated APKs
         run: |
